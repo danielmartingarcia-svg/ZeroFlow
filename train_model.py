@@ -1,44 +1,95 @@
 import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import classification_report, confusion_matrix
+import numpy as np
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
 import joblib
 
-print("Loading network dataset...")
+# --- ANSI Color Codes for Pyto Console ---
+class UI:
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    MAGENTA = '\033[95m'
+    BOLD = '\033[1m'
+    ITALIC = '\033[3m'
+    RESET = '\033[0m'
+
+print(f"{UI.CYAN}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+print(f"{UI.CYAN}{UI.BOLD}Loading network dataset...{UI.RESET}")
+print(f"{UI.CYAN}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+print()
 try:
     df = pd.read_csv("network_dataset.csv")
+    print(f"{UI.GREEN}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print(f"{UI.GREEN}{UI.BOLD}Successfully Loaded.{UI.RESET}")
+    print(f"{UI.GREEN}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print()
 except FileNotFoundError:
-    print("ERROR: network_dataset.csv not found. Run extractor.py first.")
+    print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print(f"{UI.RED}{UI.BOLD}ERROR: network_dataset.csv not found. Run extractor.py first.{UI.RESET}")
+    print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print()
     exit()
 
 if len(df) < 50:
-    print("WARNING: You have very little data. The model will overfit. Consider capturing more data later.")
+    print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print(f"{UI.RED}{UI.BOLD}ERROR: You have less than 50 flows. K-Fold Cross Validation will fail..{UI.RESET}")
+    print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+    print()
 
-# 1. Define Features (X) and Target (y)
+    print(f"{UI.YELLOW}{UI.ITALIC}Go capture more data. You cannot train an AI on a 3-minute capture.{UI.RESET}")
+    print()
+    exit()
+
 X = df[['duration', 'bytes_up', 'bytes_down', 'byte_ratio']]
 y = df['label']
 
-# 2. Split Data (80% for training, 20% for testing the model's intelligence)
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+print(f"{UI.CYAN}{UI.BOLD}---------------------------------------------------{UI.RESET}") 
+print(f"Dataset loaded: {len(df)} total flows.\n")
+print("Initiating Algorithm Arena (5-Fold Cross Validation)...\n")
+print()
 
-print(f"Training on {len(X_train)} flows, testing on {len(X_test)} flows...\n")
+# Define the competitors. We constrain depths to ensure fast inference.
+models = {
+    "Random Forest": RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1),
+    "Gradient Boosting": GradientBoostingClassifier(n_estimators=100, max_depth=5, random_state=42),
+    "Logistic Regression": LogisticRegression(max_iter=1000, random_state=42),
+    "K-Nearest Neighbors": KNeighborsClassifier(n_neighbors=5, weights='distance')
+}
 
-# 3. Initialize and Train the Random Forest
-# We keep max_depth relatively shallow to ensure lightning-fast inference
-clf = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1)
-clf.fit(X_train, y_train)
+# Use Stratified K-Fold to ensure equal representation of Focus and Doomscroll in every split
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
-# 4. Evaluate the Model
-predictions = clf.predict(X_test)
+best_model_name = ""
+best_score = 0
+best_model = None
 
-print("--- CONFUSION MATRIX ---")
-# Top-Left: True Negatives (Focus predicted as Focus)
-# Bottom-Right: True Positives (Doomscroll predicted as Doomscroll)
-print(confusion_matrix(y_test, predictions))
-print("\n--- CLASSIFICATION REPORT ---")
-print(classification_report(y_test, predictions, target_names=['Focus (0)', 'Doomscroll (1)']))
+# Evaluate each model
+for name, model in models.items():
+    # We use f1_macro to penalize the model if it just guesses the majority class
+    scores = cross_val_score(model, X, y, cv=cv, scoring='f1_macro', n_jobs=-1)
+    mean_score = np.mean(scores)
+    std_dev = np.std(scores)
+    
+    print(f"[{name}]")
+    print(f"  CV F1-Score: {mean_score:.4f} (+/- {std_dev:.4f})")
+    
+    if mean_score > best_score:
+        best_score = mean_score
+        best_model_name = name
+        best_model = model
 
-# 5. Export the Model
+print("-" * 40)
+print(f"{UI.GREEN}{UI.BOLD}WINNING ARCHITECTURE: {best_model_name}{UI.RESET}")
+print(f"{UI.GREEN}{UI.BOLD}VALIDATION SCORE:     {best_score:.4f} {best_model_name} {UI.RESET}")
+print()
+
+print(f"\nTraining {best_model_name} on the complete dataset to maximize knowledge...")
+best_model.fit(X, y)
+
 model_filename = "throttle_model.pkl"
-joblib.dump(clf, model_filename)
-print(f"\nSUCCESS: Model trained and saved as {model_filename}")
+joblib.dump(best_model, model_filename)
+print(f"{UI.GREEN}{UI.BOLD}SUCCESS: Weaponized model serialized as {model_filename} {UI.RESET}")

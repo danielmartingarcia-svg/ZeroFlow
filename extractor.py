@@ -2,7 +2,17 @@ import os
 import pandas as pd
 from mitmproxy import io
 from mitmproxy.exceptions import FlowReadException
-
+# --- ANSI Color Codes for Pyto Console ---
+class UI:
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    MAGENTA = '\033[95m'
+    BOLD = '\033[1m'
+    ITALIC = '\033[3m'
+    RESET = '\033[0m'
+    
 def extract_features(file_path, label):
     features = []
     

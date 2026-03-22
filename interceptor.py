@@ -3,14 +3,35 @@ import pandas as pd
 import joblib
 from mitmproxy import http
 
+# --- ANSI Color Codes for Pyto Console ---
+class UI:
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    MAGENTA = '\033[95m'
+    BOLD = '\033[1m'
+    ITALIC = '\033[3m'
+    RESET = '\033[0m'
+
 class ZeroFlowChoke:
     def __init__(self):
-        print("Loading ZeroFlow AI Core...")
+        print(f"{UI.CYAN}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+        print(f"{UI.CYAN}{UI.BOLD}Loading ZeroFlow AI Core...{UI.RESET}")
+        print(f"{UI.CYAN}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+        print()
         try:
             self.model = joblib.load("throttle_model.pkl")
-            print("SYSTEM ARMED: Interceptor Online.")
+            print(f"{UI.GREEN}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+            print(f"{UI.GREEN}{UI.BOLD}SYSTEM ARMED: Interceptor Online.{UI.RESET}")
+            print(f"{UI.GREEN}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+            print()
         except Exception as e:
-            print(f"FATAL ERROR: Could not load model. {e}")
+            print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+            print(f"{UI.RED}{UI.BOLD}FATAL ERROR: Could not load model. {e}{UI.RESET}")
+            print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+            print(f"{UI.YELLOW}{UI.ITALIC}SUGGESTION: Ensure throttle_model.pkl exists and is in the same directory as interceptor.py.{UI.RESET}")
+            print()
             exit()
 
     def response(self, flow: http.HTTPFlow):
@@ -45,7 +66,9 @@ class ZeroFlowChoke:
             if prediction == 1:
                 # THE WEAPON: Inject artificial friction.
                 host = flow.request.host
-                print(f"[!] TARGET ACQUIRED: {host} | Signature: DOOMSCROLL | Action: THROTTLING")
+                print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}")
+                print(f"{UI.RED}{UI.BOLD}[!] TARGET ACQUIRED: {host} | Signature: DOOMSCROLL | Action: DELAYING{UI.RESET}")
+                print(f"{UI.RED}{UI.BOLD}---------------------------------------------------{UI.RESET}")
                 
                 # By forcing the proxy to sleep, the browser hangs indefinitely, 
                 # ruining the infinite scroll UX.
